@@ -191,7 +191,7 @@ namespace PCaptr.Playnite
         static readonly Dictionary<string, string> uncRoots = new Dictionary<string, string>();
 
         /// <summary>`Z:` → `\\nas\share` when Z: is a mapped share, else null (plain spelling). Found roots are cached.</summary>
-        static string UncRoot(string drive)
+        internal static string UncRoot(string drive)
         {
             lock (uncRoots)
             {

@@ -34,6 +34,7 @@ namespace PCaptr.Playnite
         readonly ClipdClient api;
         readonly Thumbs thumbs;
         readonly SvBridge bridge;
+        readonly SeleneBridge selene;
         readonly SettingsModel settings;
         Snapshot snap = Snapshot.Empty;
         int refreshing;
@@ -58,6 +59,7 @@ namespace PCaptr.Playnite
             this.api = new ClipdClient(findLock, m => logger.Info(m), timeout: TimeSpan.FromSeconds(15));
             thumbs = new Thumbs(this.api, Path.Combine(GetPluginUserDataPath(), "thumbs"));
             bridge = new SvBridge(PlayniteApi, thumbs, this.api, Refresh);
+            selene = new SeleneBridge(PlayniteApi);
             settings = new SettingsModel(this);
             Properties = new GenericPluginProperties { HasSettings = true };
             Commands = new ThemeCommands
@@ -77,17 +79,27 @@ namespace PCaptr.Playnite
 
         public override UserControl GetSettingsView(bool firstRunSettings)
         {
-            var box = new CheckBox { Content = "Show PCaptr clips and screenshots in ScreenshotsVisualizer", Margin = new Thickness(0, 0, 0, 10) };
+            var box = new CheckBox { Content = "Show PCaptr clips and screenshots in ScreenshotsVisualizer and Selene", Margin = new Thickness(0, 0, 0, 10) };
             box.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(SettingsModel.ShowInScreenshotsVisualizer)));
             var note = new TextBlock
             {
-                Text = bridge.Problem ?? "Themes and plugins that show ScreenshotsVisualizer media show PCaptr's too. Nothing in ScreenshotsVisualizer's own files or settings changes.",
+                Text = bridge.Problem ?? "Themes and plugins that show ScreenshotsVisualizer media, and Selene's captures, show PCaptr's too. Nothing in their own files or settings changes.",
                 TextWrapping = TextWrapping.Wrap, Opacity = 0.7,
             };
             return new UserControl { DataContext = settings, Content = new StackPanel { Margin = new Thickness(20), Children = { box, note } } };
         }
 
-        internal void ApplySettings() => bridge.Enable(settings.ShowInScreenshotsVisualizer);
+        internal void ApplySettings()
+        {
+            bridge.Enable(settings.ShowInScreenshotsVisualizer);
+            selene.Enable(settings.ShowInScreenshotsVisualizer);
+        }
+
+        void Publish(Snapshot s)
+        {
+            bridge.Update(s);
+            selene.Update(s);
+        }
 
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
@@ -113,7 +125,7 @@ namespace PCaptr.Playnite
                     var s = await Snapshot.LoadAsync(api, games).ConfigureAwait(false);
                     if (s == null) return;
                     snap = s;
-                    bridge.Update(s);
+                    Publish(s);
                 }
                 catch (Exception e) { logger.Error(e, "PCaptr refresh failed"); }
                 finally { refreshing = 0; }
@@ -186,7 +198,7 @@ namespace PCaptr.Playnite
                 return;
             }
             snap = s;
-            bridge.Update(s);
+            Publish(s);
             var item = MediaPicker.Pick(PlayniteApi, game, s, thumbs);
             if (item != null) ShareItem(item);
         }

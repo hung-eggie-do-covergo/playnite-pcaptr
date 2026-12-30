@@ -127,6 +127,42 @@ public class LibraryTests
         Assert.Equal("/v1/clips/a%20b", ClipdRoutes.Item(new ApiItem { Id = "a b", Kind = "clip" }));
         Assert.Equal("/v1/screenshots/s1", ClipdRoutes.Item(new ApiItem { Id = "s1", Kind = "screenshot" }));
     }
+
+    // Selene Core: what it gets, and the merge into its scan.
+    [Fact]
+    public void SeleneGetsEachFileOnceWithAGameNameAndOnlyItsTypes()
+    {
+        var shot = new ApiItem { Id = "s", Kind = "screenshot", GameId = "name:hades-ii", CapturedAt = "2026-12-29T10:00:00Z", Path = @"Z:\Hades II\s.PNG" };
+        var jxr = new ApiItem { Id = "x", Kind = "screenshot", GameId = "name:hades-ii", CapturedAt = "2026-12-29T10:00:00Z", Path = @"Z:\Hades II\s.jxr" };
+        var snap = Library.Build(new[] { Clip("1", "name:hades-ii", "Hades II"), shot, jxr, Clip("2", $"playnite:{Celeste}", "Celeste") }, Games, DateTime.Now);
+        var names = Games.ToDictionary(g => g.Key, g => g.Value);
+        names.Remove(Celeste);   // no longer in Playnite
+        var got = Library.ForSelene(snap, id => names.TryGetValue(id, out var n) ? n : null,
+            new HashSet<string>(new[] { ".mp4", ".png" }, StringComparer.OrdinalIgnoreCase));
+
+        // Both Hades copies list clip 1; Selene gets it once. Newest first, .jxr left out, Celeste gone.
+        Assert.Equal(new[] { "s", "1" }, got.Select(p => p.Value.Id));
+        Assert.All(got, p => Assert.Equal("Hades II", p.Key));
+    }
+
+    record Cap(string Path, DateTime When);
+
+    [Fact]
+    public void SeleneMergeOursWinsDropsOldAndKeepsMax()
+    {
+        DateTime d(int day) => new DateTime(2026, 12, day);
+        var selene = new List<Cap> { new(@"Z:\Steam\a.jpg", d(20)), new(@"\\nas\share\PCapture\Hades II\1.mp4", d(5)), new(@"Z:\old.mp4", d(25)), new(null, d(1)) };
+        var ours = new List<Cap> { new(@"Z:\PCapture\Hades II\1.mp4", d(22)), new(@"Z:\PCapture\Hades II\2.mp4", d(10)) };
+        Func<string, string> unc = drive => drive == "Z:" ? @"\\nas\share" : null;
+
+        var all = Library.MergeCaptures(selene, new[] { @"Z:\old.mp4" }, ours, c => c.Path, c => c.When, int.MaxValue, unc);
+        // Selene's own copy of 1.mp4 (UNC spelling) gives way to ours; old.mp4 was ours before and is gone now.
+        Assert.Equal(new[] { @"Z:\PCapture\Hades II\1.mp4", @"Z:\Steam\a.jpg", @"Z:\PCapture\Hades II\2.mp4", null }, all.Select(c => c.Path));
+
+        Assert.Equal(2, Library.MergeCaptures(selene, new string[0], ours, c => c.Path, c => c.When, 2, unc).Count);
+        // Turned off: no ours, only what we showed before leaves.
+        Assert.Equal(3, Library.MergeCaptures(selene, new[] { @"Z:\old.mp4" }, new List<Cap>(), c => c.Path, c => c.When, int.MaxValue, unc).Count);
+    }
 }
 
 public class CanonicalPathTests

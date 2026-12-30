@@ -128,5 +128,30 @@ namespace PCaptr.Playnite
             var listed = new HashSet<string>(own.Select(path).Where(p => p != null).Select(p => Canonical(p, uncRoot)), StringComparer.OrdinalIgnoreCase);
             return own.Concat(newOurs.Where(i => path(i) == null || !listed.Contains(Canonical(path(i), uncRoot)))).ToList();
         }
+
+        /// <summary>What Selene Core gets: each file once with the name of a Playnite game it belongs to, only the types
+        /// Selene shows, newest first. <paramref name="nameOf"/> is null for a game no longer in Playnite.</summary>
+        public static List<KeyValuePair<string, ApiItem>> ForSelene(Snapshot snap, Func<Guid, string> nameOf, ICollection<string> extensions)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var all = new List<KeyValuePair<string, ApiItem>>();
+            foreach (var g in snap.ByGame)
+            {
+                var name = nameOf(g.Key);
+                if (string.IsNullOrEmpty(name)) continue;
+                foreach (var i in g.Value)
+                    if (extensions.Contains(System.IO.Path.GetExtension(i.Path)) && seen.Add(i.Path)) all.Add(new KeyValuePair<string, ApiItem>(name, i));
+            }
+            return all.OrderByDescending(p => p.Value.Date).ToList();
+        }
+
+        /// <summary>Selene's captures with ours, newest first: Selene's entry for one of our files (any spelling) and
+        /// for a file we showed before (<paramref name="drop"/>) gives way, so each file shows once, under clipd's game.</summary>
+        public static List<T> MergeCaptures<T>(IEnumerable<T> selene, IEnumerable<string> drop, ICollection<T> ours, Func<T, string> path, Func<T, DateTime> when, int max, Func<string, string> uncRoot = null)
+        {
+            var gone = new HashSet<string>(drop.Concat(ours.Select(path)).Where(p => p != null).Select(p => Canonical(p, uncRoot)), StringComparer.OrdinalIgnoreCase);
+            return selene.Where(c => path(c) == null || !gone.Contains(Canonical(path(c), uncRoot))).Concat(ours)
+                .OrderByDescending(when).Take(max).ToList();
+        }
     }
 }

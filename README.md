@@ -18,7 +18,7 @@
 
 - **Your captures in any theme.** PCaptr clips and screenshots show up in
   [ScreenshotsVisualizer](https://github.com/Lacro59/playnite-screenshotsvisualizer-plugin), so every theme and add-on
-  that shows its media shows yours too, under the right game.
+  that shows its media shows yours too, under the right game. The Selene theme's captures show them as well.
 - **Share from Playnite.** Pick clips or screenshots for a game and send them to the targets you set up in PCaptr
   (Discord, YouTube, Fireshare, Immich, cloud drives). You can see where each item is already shared, cut a clip
   to its last 30 or 15 seconds, and get the link on your clipboard.
@@ -34,7 +34,7 @@ Easiest: open PCaptr and choose **Settings › Playnite › Add to Playnite**. P
 Or download the `.pext` from [Releases](https://github.com/hung-eggie-do-covergo/playnite-pcaptr/releases/latest) and open it with Playnite.
 
 Requires [PCaptr](https://pcaptr.com/?utm_source=github&utm_medium=readme&utm_campaign=playnite-plugin&utm_content=requires)
-running on the same PC, and Playnite 10. ScreenshotsVisualizer 3.5 or newer is optional.
+running on the same PC, and Playnite 10. ScreenshotsVisualizer 3.5 or newer and Selene Core 1.5.8 are optional.
 
 ## Use
 
